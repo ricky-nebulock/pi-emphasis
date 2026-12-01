@@ -156,12 +156,11 @@ describe("portable (svg) drawing", () => {
 		expect(svgPill("a<b&c")).toContain('alt="a&lt;b&amp;c"');
 		expect(svgOf(svgPill("a<b&c"))).toContain(">a&lt;b&amp;c</text>");
 	});
-	test("labels and lead-ins stay plain; pills become images", () => {
-		const out = portable("**Next:** [[Done]] go", "svg");
-		expect(out).toStartWith("**Next:** <img ");
-		expect(out).toEndWith("> go");
+	test("a line with pills becomes its own paragraph that opens with them; labels stay plain", () => {
+		const out = portable("intro\n- **Next:** [[Done]] go `[[x]]`\nafter", "svg");
+		expect(out).toMatch(/^intro\n\n<img [^\n]*> \*\*Next:\*\* go `\[\[x\]\]`\n\nafter$/);
 	});
-	test("a line of pills alone keeps its height", () => expect(portable("[[Done 6]] [[Failed 1]]", "svg")).toEndWith(" &nbsp;"));
+	test("a line of pills alone keeps its height", () => expect(portable("[[Done 6]] [[Failed 1]]", "svg")).toEndWith("> &nbsp;\n"));
 	test("pills inside question blocks stay emoji, choice lines untouched", () => {
 		expect(portable(":::question\nShip? [[Decision]]\n- [ ] [[Done]] now\n:::", "svg")).toBe(":::question\nShip? 🔀 **Decision**\n- [ ] [[Done]] now\n:::");
 	});
