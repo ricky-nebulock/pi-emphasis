@@ -358,6 +358,8 @@ export function svgPill(label: string): string {
 }
 
 const PILL = /\[\[([^\[\]\n]{1,32})\]\]/g;
+// Pills that open a line: after a list marker, and a tree connector or bold label, before any other text.
+const LEADING_PILLS = /^(\s*(?:[-*+]\s+|\d+[.)]\s+)?)((?:[├└]──\s*)?(?:\*\*[^*`\n]{1,32}\*\*\s*)?)((?:\[\[[^\[\]\n]{1,32}\]\]\s*)+)/;
 
 function emojiPill(label: string): string {
 	const { word, key } = splitLabel(label);
@@ -396,26 +398,22 @@ export function portable(markdown: string, style: PortableStyle = "emoji"): stri
 			const icon = labelEmoji(label);
 			return icon ? `${before.slice(0, -2)}${icon} **${label}${after}` : match;
 		});
-		// Question and action cards have their own renderer, so their pills stay emoji.
-		if (emoji || inBlock) {
-			// Odd parts are inline code spans, which stay untouched.
-			return lead.split(/(`+[^`]*?`+)/g).map((part, i) => i % 2 === 1 ? part : (emoji ? part.replace(EMOJI_ACTION, (match, word: string) => `${LABEL_EMOJI[word.toLowerCase()]} ${match}`) : part)
-				.replace(PILL, (match, label: string) => label.trim() ? emojiPill(label) : match)).join("");
-		}
-		const images: string[] = [];
-		const rest = line.split(/(`+[^`]*?`+)/g).map((part, i) => i % 2 === 1 ? part : part.replace(PILL, (match, label: string) => {
-			if (!label.trim()) return match;
-			images.push(svgPill(label));
-			return "";
-		})).join("");
-		if (!images.length) return line;
-		// The Inbox reads HTML only in a paragraph that opens with a tag, so a line with pills becomes its own
-		// paragraph that starts with them (they float to the line start anyway); its list marker is dropped, as the pill reads as the bullet.
-		// shortcut: indentation, nesting and blockquote markers on such a line are lost; keep them if nested status lists turn up.
-		const text = rest.replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)?/, "").replace(/\s{2,}/g, " ").trim();
+		// Odd parts are inline code spans, which stay untouched.
+		const emojiPills = (text: string) => text.split(/(`+[^`]*?`+)/g).map((part, i) => i % 2 === 1 ? part : (emoji ? part.replace(EMOJI_ACTION, (match, word: string) => `${LABEL_EMOJI[word.toLowerCase()]} ${match}`) : part)
+			.replace(PILL, (match, label: string) => label.trim() ? emojiPill(label) : match)).join("");
+		// Question and action cards and tables have their own renderers, which show HTML as text, so their pills stay emoji.
+		// shortcut: only tables written with a leading pipe are recognized; track table blocks if pipe-less ones turn up.
+		const leading = emoji || inBlock || /^\s*\|/.test(line) ? null : line.match(LEADING_PILLS);
+		if (!leading) return emojiPills(lead);
+		// The Inbox reads HTML only in a paragraph that opens with a tag, so a line that opens with pills becomes its own
+		// paragraph that starts with them; its list marker is dropped, as the floated pill reads as the bullet.
+		// Pills later in the line, such as an example mid-sentence, stay emoji so they keep their place.
+		// shortcut: indentation and nesting on such a line are lost; keep them if nested status lists turn up.
+		const images = [...leading[3].matchAll(PILL)].map((m) => svgPill(m[1]));
+		const text = (leading[2] + emojiPills(line.slice(leading[0].length))).replace(/\s{2,}/g, " ").trim();
 		// A line of floated pills alone has no height, so the next paragraph would wrap around them.
 		return `\n${images.join(" ")} ${text || "&nbsp;"}\n`;
-	}).join("\n");
+	}).map((line, i, lines) => /^\s*[├└│]/.test(lines[i + 1] ?? "") && line.trim() && !line.endsWith("\\") ? `${line}\\` : line).join("\n"); // a hard break before each tree row keeps the tree on separate lines
 }
 
 /** Tool fields that carry a reply to somewhere other than this terminal, as `tool:field` or `tool:field:style`. */

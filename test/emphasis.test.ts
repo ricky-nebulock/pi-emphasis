@@ -165,4 +165,13 @@ describe("portable (svg) drawing", () => {
 		expect(portable(":::question\nShip? [[Decision]]\n- [ ] [[Done]] now\n:::", "svg")).toBe(":::question\nShip? 🔀 **Decision**\n- [ ] [[Done]] now\n:::");
 	});
 	test("code is left alone", () => expect(portable("`[[Done]]`", "svg")).toBe("`[[Done]]`"));
+	test("table rows and pills mid-sentence stay emoji, in place", () => {
+		expect(portable("| [[Done]] | x |", "svg")).toBe("| ✅ **Done** | x |");
+		expect(portable("A pill can carry detail, like [[Passed 12/12]].", "svg")).toBe("A pill can carry detail, like ✅ **Passed 12/12**.");
+		expect(portable("├── Step one [[Done]]", "svg")).toBe("├── Step one ✅ **Done**");
+	});
+	test("tree rows keep their own lines", () => expect(portable("**Plan**\n├── a\n└── b")).toBe("🗺️ **Plan**\\\n├── a\\\n└── b"));
+	test("a leading pill line keeps later pills as emoji", () => {
+		expect(portable("[[Done]] shipped, then [[Failed]]", "svg")).toMatch(/^\n<img [^\n]*> shipped, then ❌ \*\*Failed\*\*\n$/);
+	});
 });
